@@ -22,6 +22,13 @@ Query example (returns crop type at a lat/lng):
 GET https://nassgeodata.gmu.edu/axis2/services/CDLService/GetCDLValue?year=2025&x=-93.5&y=41.8
 ```
 
+### California DWR Statewide Crop Mapping
+- **What it is:** Field-by-field crop map of California, used there ahead of the CDL
+- **Year:** 2024 (provisional). The service URL is in `netlify/functions/dwr.js` and `server.py`
+- **Codes:** [DWR's Standard Land Use Legend](https://data.cnra.ca.gov/dataset/statewide-crop-mapping)
+- **Mixed classes:** where DWR only names a group, such as miscellaneous field crops, the app shows the CDL's crop if it belongs to that group
+- **API:** Free, no auth key required
+
 ### CARTO Basemaps (map background)
 - Dark vector map, displayed with MapLibre GL JS. Vector maps keep labels upright when the map rotates.
 - Uses a free API key: see [API keys](#api-keys)
@@ -157,14 +164,17 @@ This keeps the key out of the repo, but the browser still needs it to load the m
 | 27 | Rye |
 | 28 | Oats |
 | 36 | Alfalfa |
+| 43 | Potatoes |
 | 61 | Fallow/Idle Cropland |
 | 66 | Cherries |
 | 67 | Peaches |
 | 68 | Apples |
 | 69 | Grapes |
-| 72 | Almonds |
-| 75 | Pecans |
-| 77 | Potatoes |
+| 72 | Citrus |
+| 74 | Pecans |
+| 75 | Almonds |
+| 76 | Walnuts |
+| 77 | Pears |
 | 204 | Pistachios |
 | 211 | Olives |
 

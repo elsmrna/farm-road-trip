@@ -1,7 +1,7 @@
 /**
  * Netlify Function: dwr
  *
- * Proxies California DWR 2023 Statewide Crop Mapping queries.
+ * Proxies California DWR 2024 (provisional) Statewide Crop Mapping queries.
  * Accepts ?lat=&lng=, builds an ArcGIS point-in-polygon query,
  * and forwards the JSON response to the browser.
  *
@@ -9,8 +9,8 @@
  */
 
 const DWR_QUERY_URL =
-  "https://utility.arcgis.com/usrsvcs/servers/d94e891e00364e49a2ed9e9e2e27837d" +
-  "/rest/services/Planning/i15_Crop_Mapping_2023/MapServer/0/query";
+  "https://utility.arcgis.com/usrsvcs/servers/39b63601dfb34274899d15a13465644e" +
+  "/rest/services/Planning/i15_Crop_Mapping_2024_Provisional/MapServer/0/query";
 
 export default async (req) => {
   const url    = new URL(req.url);

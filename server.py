@@ -21,7 +21,7 @@ from pathlib import Path
 PORT = 3000
 STATIC_DIR = "src"
 CROPSCAPE_BASE = "https://nassgeodata.gmu.edu/axis2/services/CDLService"
-DWR_BASE = "https://utility.arcgis.com/usrsvcs/servers/d94e891e00364e49a2ed9e9e2e27837d/rest/services/Planning/i15_Crop_Mapping_2023/MapServer/0/query"
+DWR_BASE = "https://utility.arcgis.com/usrsvcs/servers/39b63601dfb34274899d15a13465644e/rest/services/Planning/i15_Crop_Mapping_2024_Provisional/MapServer/0/query"
 
 
 def load_env(path=Path(__file__).with_name(".env")):
