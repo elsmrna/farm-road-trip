@@ -154,8 +154,11 @@
       font-size: 1rem;
       transition: background 0.15s;
     }
-    #gps-btn:hover { background: #333; color: #fff; }
-    #gps-btn.active { background: #1a4a2e; border-color: #7ec8a0; color: #7ec8a0; }
+    /* Touch screens keep :hover after a tap, which would look like it's still pressed */
+    @media (hover: hover) {
+      #gps-btn:hover { background: #333; color: #fff; }
+    }
+    #gps-btn.locating { background: #1a4a2e; border-color: #7ec8a0; color: #7ec8a0; }
 
     /* ── Watch mode toggle ── */
     #watch-btn {
@@ -853,6 +856,16 @@ const map = new maplibregl.Map({
 });
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
 
+// On narrow screens MapLibre shows the map credits behind an (i) button, but
+// starts with them open, and reopens them when the screen turns to portrait.
+function collapseAttribution() {
+  map.getContainer()
+    .querySelector(".maplibregl-compact-show .maplibregl-ctrl-attrib-button")
+    ?.click();
+}
+collapseAttribution();
+map.on("resize", collapseAttribution);
+
 function createMarker(className) {
   const element = document.createElement("div");
   element.className = className;
@@ -885,22 +898,22 @@ map.on("click", (e) => {
 // ─────────────────────────────────────────────
 const gpsBtn = document.getElementById("gps-btn");
 
+// The button only looks pressed while a location request is in progress
+function setLocating(locating) {
+  gpsBtn.classList.toggle("locating", locating);
+  gpsBtn.textContent = locating ? "⏳" : "📍";
+}
+
 gpsBtn.addEventListener("click", () => {
-  if (gpsBtn.classList.contains("active")) {
-    gpsBtn.classList.remove("active");
-    cancelLookup("gps");
-    gpsMarker.remove();
-    return;
-  }
+  if (gpsBtn.classList.contains("locating")) return;
   if (!navigator.geolocation) {
     showError(new Error("Geolocation is not supported by this browser."));
     return;
   }
-  gpsBtn.textContent = "⏳";
+  setLocating(true);
   navigator.geolocation.getCurrentPosition(
     (pos) => {
-      gpsBtn.textContent = "📍";
-      gpsBtn.classList.add("active");
+      setLocating(false);
       const { latitude: lat, longitude: lng } = pos.coords;
       map.jumpTo({ center: [lng, lat], zoom: FOLLOW_ZOOM });
       placeGpsMarker(lat, lng);
@@ -908,10 +921,10 @@ gpsBtn.addEventListener("click", () => {
       lookupCrop(lat, lng, "gps");
     },
     (err) => {
-      gpsBtn.textContent = "📍";
+      setLocating(false);
       showError(new Error(err.message));
     },
-    { enableHighAccuracy: true }
+    { enableHighAccuracy: true, timeout: 15000 }
   );
 });
 
