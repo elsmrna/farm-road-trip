@@ -253,6 +253,7 @@
 
 <!-- Leaflet JS -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="/config.js"></script>
 
 <script>
 // ─────────────────────────────────────────────
@@ -692,7 +693,11 @@ const map = L.map("map", {
 });
 
 // Dark basemap tile layer (CartoDB Dark Matter)
-L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+// The key comes from the CARTO_API_KEY environment variable via /config.js
+const cartoApiKey = window.APP_CONFIG?.cartoApiKey;
+if (!cartoApiKey) console.warn("CARTO_API_KEY is not set; map tiles will show a watermark. See README.");
+const cartoKeyParam = cartoApiKey ? `?key=${encodeURIComponent(cartoApiKey)}` : "";
+L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" + cartoKeyParam, {
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a> | Crop data: USDA NASS CDL',
   subdomains: "abcd",
   maxZoom: 19,

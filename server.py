@@ -10,15 +10,29 @@ Then open: http://localhost:3000
 """
 
 import http.server
+import json
+import os
 import urllib.request
 import urllib.parse
 import math
 from functools import partial
+from pathlib import Path
 
 PORT = 3000
 STATIC_DIR = "src"
 CROPSCAPE_BASE = "https://nassgeodata.gmu.edu/axis2/services/CDLService"
 DWR_BASE = "https://utility.arcgis.com/usrsvcs/servers/d94e891e00364e49a2ed9e9e2e27837d/rest/services/Planning/i15_Crop_Mapping_2023/MapServer/0/query"
+
+
+def load_env(path=Path(__file__).with_name(".env")):
+    """Load KEY=value lines from .env; real environment variables win."""
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            key, value = line.split("=", 1)
+            os.environ.setdefault(key.strip(), value.strip().strip("\"'"))
 
 
 def wgs84_to_epsg5070(lat_deg, lon_deg):
@@ -72,8 +86,21 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.proxy_cropscape()
         elif self.path.startswith("/dwr/query"):
             self.proxy_dwr()
+        elif self.path.split("?")[0] == "/config.js":
+            self.serve_config()
         else:
             super().do_GET()
+
+    def serve_config(self):
+        # Local equivalent of netlify/functions/config.js
+        config = {"cartoApiKey": os.environ.get("CARTO_API_KEY", "").strip()}
+        body = f"window.APP_CONFIG = {json.dumps(config)};\n".encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/javascript; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def proxy_cropscape(self):
         # Parse incoming request (frontend sends WGS84 x=lng, y=lat)
@@ -168,6 +195,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    load_env()
     handler = partial(Handler, directory=STATIC_DIR)
     with http.server.HTTPServer(("", PORT), handler) as httpd:
         print(f"🌾 Farm Road Trip → http://localhost:{PORT}")

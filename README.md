@@ -24,7 +24,7 @@ GET https://nassgeodata.gmu.edu/axis2/services/CDLService/GetCDLValue?year=2025&
 
 ### CARTO Basemaps (map background)
 - Dark map tiles, displayed with Leaflet
-- Requires a free API key: see [Refreshing the map API key](#refreshing-the-map-api-key)
+- Requires a free API key: see [API keys](#api-keys)
 
 ### OpenFarm API (optional enrichment)
 - Crop descriptions, growing info, images
@@ -91,7 +91,7 @@ farm-road-trip/
 
 ### Prerequisites
 - Python 3 (runs the local server)
-- A free CARTO Basemaps API key: see [Refreshing the map API key](#refreshing-the-map-api-key)
+- A free CARTO Basemaps API key: see [API keys](#api-keys)
 - A modern browser with geolocation support
 
 ### Running locally
@@ -100,28 +100,34 @@ python3 server.py
 ```
 Then open http://localhost:3000. Crop lookups go through this server, so opening `src/index.html` directly won't work.
 
-### Refreshing the map API key
+### API keys
 
-The map background is the only part of the app that needs a key. Crop data (USDA CropScape and California DWR) doesn't use one.
+Keys are set as environment variables and never committed. This is every outside service the project uses or plans to use:
+
+| Service | Used for | Key | Where to set it |
+|---|---|---|---|
+| CARTO Basemaps | Map background | `CARTO_API_KEY` | Netlify (live site), `.env` (local) |
+| USDA CropScape | US crop data | None needed | n/a |
+| California DWR | California crop data | None needed | n/a |
+| OpenFarm | Crop descriptions (planned, not used yet) | None needed | n/a |
+
+#### Refreshing the CARTO key
 
 **When to do this:** the map shows "API KEY REQUIRED", or you want to replace the current key.
 
 1. Go to https://carto.com/basemaps/apikey and click **Request a key**. It's free for non-commercial use up to 5 million requests a month, and arrives by email. If you already have a key, sign in from the same page to manage it.
-2. In `src/index.html`, search for `basemaps.cartocdn.com`.
-3. Put your key at the end of that address, after `.png?key=`. If a key is already there, replace it:
-   ```
-   https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=YOUR_KEY
-   ```
-4. Run the app locally and hard refresh (Cmd+Shift+R on Mac, Ctrl+Shift+R on Windows). The "API KEY REQUIRED" text should be gone.
-5. Commit and push the change, then redeploy the site if it doesn't deploy automatically:
-   ```bash
-   git add src/index.html
-   git commit -m "Refresh CARTO map API key"
-   git push
-   ```
-6. Once the live site works, delete the old key, if there was one, from the CARTO dashboard.
+2. **Live site:** in Netlify, open the project's environment variables settings and set `CARTO_API_KEY` to the new key. If you limit its scopes, include **Functions**. Then trigger a new deploy, because changes only take effect after one.
+3. **Local:** if you don't have a `.env` file yet, run `cp .env.example .env`. Set `CARTO_API_KEY` in `.env` and restart `python3 server.py`.
+4. Reload the map. The "API KEY REQUIRED" text should be gone. If not, hard refresh (Cmd+Shift+R on Mac, Ctrl+Shift+R on Windows).
+5. Once the live site works, delete the old key, if there was one, from the CARTO dashboard.
 
-The key is visible to anyone who views the page source or this repo. That's normal for browser maps, but use the CARTO dashboard to add restrictions to it. If you limit it to certain websites, include both the live site and `localhost`.
+This keeps the key out of the repo, but the browser still needs it to load the map, so visitors can find it. Use the CARTO dashboard to add restrictions to it. If you limit it to certain websites, include both the live site and `localhost`.
+
+#### Adding another key
+
+- **If only the server needs it:** read it inside a Netlify function with `process.env`, and in `server.py` with `os.environ`. Don't add it to `/config.js`, which is public.
+- **If the browser needs it:** add it to `netlify/functions/config.js` and to `serve_config()` in `server.py`.
+- Either way, add it to `.env.example` and the table above.
 
 ---
 
