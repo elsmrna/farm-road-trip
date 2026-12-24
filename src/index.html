@@ -889,6 +889,8 @@ function placeGpsMarker(lat, lng) {
 // On map click: query that location
 map.on("click", (e) => {
   const { lat, lng } = e.lngLat.wrap();
+  // Don't let a slow page-load fix pull the user away from the spot they picked
+  if (activeLocate?.auto) setActiveLocate(null);
   placeMarker(lat, lng);
   lookupCrop(lat, lng, "map");
 });
@@ -898,22 +900,30 @@ map.on("click", (e) => {
 // ─────────────────────────────────────────────
 const gpsBtn = document.getElementById("gps-btn");
 
+// The location request in progress, if any. `auto` marks the one made on page load.
+let activeLocate = null;
+
 // The button only looks pressed while a location request is in progress
-function setLocating(locating) {
-  gpsBtn.classList.toggle("locating", locating);
-  gpsBtn.textContent = locating ? "⏳" : "📍";
+function setActiveLocate(request) {
+  activeLocate = request;
+  gpsBtn.classList.toggle("locating", request !== null);
+  gpsBtn.textContent = request ? "⏳" : "📍";
 }
 
-gpsBtn.addEventListener("click", () => {
-  if (gpsBtn.classList.contains("locating")) return;
+// Center on the user and look up the crop there. This makes the browser ask for
+// location permission if it hasn't been decided yet. The automatic request on
+// page load fails quietly, leaving the map ready to click.
+function locateUser({ auto = false } = {}) {
   if (!navigator.geolocation) {
-    showError(new Error("Geolocation is not supported by this browser."));
+    if (!auto) showError(new Error("Geolocation is not supported by this browser."));
     return;
   }
-  setLocating(true);
+  const request = { auto };
+  setActiveLocate(request);
   navigator.geolocation.getCurrentPosition(
     (pos) => {
-      setLocating(false);
+      if (activeLocate !== request) return; // Replaced or cancelled
+      setActiveLocate(null);
       const { latitude: lat, longitude: lng } = pos.coords;
       map.jumpTo({ center: [lng, lat], zoom: FOLLOW_ZOOM });
       placeGpsMarker(lat, lng);
@@ -921,12 +931,22 @@ gpsBtn.addEventListener("click", () => {
       lookupCrop(lat, lng, "gps");
     },
     (err) => {
-      setLocating(false);
-      showError(new Error(err.message));
+      if (activeLocate !== request) return;
+      setActiveLocate(null);
+      if (auto) console.warn("Could not locate on page load:", err.message);
+      else showError(new Error(err.message));
     },
     { enableHighAccuracy: true, timeout: 15000 }
   );
+}
+
+gpsBtn.addEventListener("click", () => {
+  // A tap may replace the automatic request, which can hang on an ignored prompt
+  if (activeLocate && !activeLocate.auto) return;
+  locateUser();
 });
+
+locateUser({ auto: true });
 
 // ─────────────────────────────────────────────
 // ROAD TRIP MODE (watchPosition)
@@ -1050,6 +1070,7 @@ watchBtn.addEventListener("click", () => {
   // location permission dialog as a direct response to the tap, which browsers
   // require. Once permission is granted and we have the first fix, switch to
   // watchPosition for continuous road-trip tracking.
+  setActiveLocate(null);
   cancelLookup();
   watchBtn.textContent = "⏳";
   panel.className = "";

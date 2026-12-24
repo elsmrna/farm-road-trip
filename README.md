@@ -47,7 +47,7 @@ MapLibre map → Marker / info panel
 ```
 
 ### Key Flow
-1. On page load, get user's GPS coordinates via `navigator.geolocation`
+1. On page load, ask for location permission (if not already decided) and center on the user, same as tapping the 📍 button. If location is denied or unavailable, the map stays on the US overview
 2. As location updates (road trip mode), query CropScape for crop at current coords
 3. Also query a bounding box around current location to show nearby crops
 4. Render results as map markers or a color-coded overlay on the map
