@@ -200,5 +200,7 @@ if __name__ == "__main__":
     with http.server.HTTPServer(("", PORT), handler) as httpd:
         print(f"🌾 Farm Road Trip → http://localhost:{PORT}")
         print(f"   Proxy: /cropscape/* → {CROPSCAPE_BASE}/* (WGS84→Albers conversion enabled)")
+        if not os.environ.get("CARTO_API_KEY"):
+            print("   ⚠️  CARTO_API_KEY is not set. Copy it from Netlify's environment variables into .env")
         print("   Press Ctrl+C to stop.\n")
         httpd.serve_forever()

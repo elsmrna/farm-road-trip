@@ -50,6 +50,8 @@ Source: https://www.nass.usda.gov/Research_and_Science/Cropland/docs/cdl_codes_c
 **Type:** feature  
 **Blocked by:** #1
 
+**Update (2026-12-24):** Leaflet has been replaced with MapLibre GL JS, which covers map rotation. Google Maps is still an option for the features below.
+
 Once prototype is working, migrate the map layer to Google Maps JS API for:
 - Better mobile UX and satellite view
 - Street View integration (fun to see the actual fields)

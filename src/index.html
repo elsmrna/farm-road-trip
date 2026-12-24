@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Farm Road Trip 🌾</title>
 
-  <!-- Leaflet CSS -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+  <!-- MapLibre CSS -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.24.2/maplibre-gl.min.css" />
 
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -39,8 +39,8 @@
     #map {
       flex: 1;
       min-height: 0;
-      cursor: crosshair;
     }
+    .maplibregl-canvas-container.maplibregl-interactive { cursor: crosshair; }
 
     /* ── Panel ── */
     #panel {
@@ -126,13 +126,14 @@
       font-size: 0.85rem;
     }
 
-    /* ── Map controls (override leaflet) ── */
-    .leaflet-control-zoom a {
-      background: #222 !important;
-      color: #ccc !important;
-      border-color: #333 !important;
-    }
-    .leaflet-control-zoom a:hover { background: #333 !important; }
+    /* ── Map controls (override MapLibre) ── */
+    .maplibregl-ctrl-group { background: #222; border: 1px solid #333; }
+    .maplibregl-ctrl-group button + button { border-top-color: #333; }
+    .maplibregl-ctrl-group button:not(:disabled):hover { background: #333; }
+    .maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: invert(0.8); }
+    .maplibregl-ctrl.maplibregl-ctrl-attrib { background: rgba(17,17,17,0.85); color: #888; }
+    .maplibregl-ctrl-attrib a { color: #aaa; }
+    .maplibregl-ctrl-attrib-button { filter: invert(0.8); }
 
     /* ── GPS button ── */
     #gps-btn {
@@ -178,6 +179,27 @@
     #watch-btn:hover { background: #333; color: #fff; }
     #watch-btn.active { background: #1a3a4a; border-color: #70a8e0; color: #70a8e0; }
 
+    /* ── Compass: north up / direction up ── */
+    #compass-btn {
+      position: absolute;
+      bottom: 210px;
+      right: 10px;
+      z-index: 800;
+      background: #222;
+      border: 1px solid #333;
+      color: #ccc;
+      border-radius: 4px;
+      width: 34px;
+      height: 34px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s;
+    }
+    #compass-btn:hover { background: #333; }
+    #compass-btn.active { background: #1a3a4a; border-color: #70a8e0; }
+
     /* ── Tip ── */
     .map-tip {
       position: absolute;
@@ -194,8 +216,18 @@
       white-space: nowrap;
     }
 
+    /* ── Clicked location marker ── */
+    .click-marker {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: rgba(126,200,160,0.9);
+      border: 2px solid white;
+    }
+
     /* ── Location marker pulse ── */
     .location-pulse {
+      z-index: 1; /* above the click marker */
       width: 16px;
       height: 16px;
       border-radius: 50%;
@@ -222,6 +254,12 @@
 <div style="position:relative; flex:1; min-height:0; display:flex; flex-direction:column;">
   <div id="map"></div>
   <div class="map-tip">Click the map to identify crops at any location</div>
+  <button id="compass-btn" title="Point north up" aria-label="Point north up">
+    <svg id="compass-needle" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+      <path d="M10 1 L14 10 L6 10 Z" fill="#e07070" />
+      <path d="M10 19 L14 10 L6 10 Z" fill="#ccc" />
+    </svg>
+  </button>
   <button id="gps-btn" title="Go to my location">📍</button>
   <button id="watch-btn" title="Road trip mode: track my location">🚗</button>
 </div>
@@ -233,8 +271,8 @@
   </div>
 </div>
 
-<!-- Leaflet JS -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<!-- MapLibre JS -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.24.2/maplibre-gl.min.js"></script>
 <script src="/config.js"></script>
 
 <script>
@@ -793,54 +831,51 @@ async function lookupCrop(lat, lng, source) {
 // ─────────────────────────────────────────────
 // MAP SETUP
 // ─────────────────────────────────────────────
-const map = L.map("map", {
-  center: [39.5, -98.35],  // Geographic center of the continental US
-  zoom: 5,
-  zoomControl: true,
-});
-
-// Dark basemap tile layer (CartoDB Dark Matter)
+// CARTO's dark vector style. Vector rather than image tiles, so that labels stay
+// upright when the map rotates. CARTO copies the key onto the tile, font and icon
+// URLs inside the style, so it is only needed here.
 // The key comes from the CARTO_API_KEY environment variable via /config.js
 const cartoApiKey = window.APP_CONFIG?.cartoApiKey;
-if (!cartoApiKey) console.warn("CARTO_API_KEY is not set; map tiles will show a watermark. See README.");
+if (!cartoApiKey) console.warn("CARTO_API_KEY is not set; the map may stop loading. See README.");
 const cartoKeyParam = cartoApiKey ? `?key=${encodeURIComponent(cartoApiKey)}` : "";
-L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" + cartoKeyParam, {
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a> | Crop data: USDA NASS CDL',
-  subdomains: "abcd",
-  maxZoom: 19,
-}).addTo(map);
+
+const FOLLOW_ZOOM = 12; // Zoom used when centering on the user
+
+// Note: MapLibre takes coordinates as [lng, lat]
+const map = new maplibregl.Map({
+  container: "map",
+  style: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json" + cartoKeyParam,
+  center: [-98.35, 39.5],  // Geographic center of the continental US
+  zoom: 4,
+  maxZoom: 18,
+  maxPitch: 0,             // Rotate only, no 3D tilt
+  attributionControl: { customAttribution: "Crop data: USDA NASS CDL" },
+});
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
+
+function createMarker(className) {
+  const element = document.createElement("div");
+  element.className = className;
+  return new maplibregl.Marker({ element });
+}
 
 // Click marker
-let clickMarker = null;
+const clickMarker = createMarker("click-marker");
 
 function placeMarker(lat, lng) {
-  if (clickMarker) map.removeLayer(clickMarker);
-  clickMarker = L.circleMarker([lat, lng], {
-    radius: 8,
-    fillColor: "#7ec8a0",
-    color: "#fff",
-    weight: 2,
-    fillOpacity: 0.9,
-  }).addTo(map);
+  clickMarker.setLngLat([lng, lat]).addTo(map);
 }
 
 // GPS location marker (pulsing blue dot)
-let gpsMarker = null;
+const gpsMarker = createMarker("location-pulse");
 
 function placeGpsMarker(lat, lng) {
-  if (gpsMarker) map.removeLayer(gpsMarker);
-  const icon = L.divIcon({
-    className: "",
-    html: '<div class="location-pulse"></div>',
-    iconSize: [16, 16],
-    iconAnchor: [8, 8],
-  });
-  gpsMarker = L.marker([lat, lng], { icon }).addTo(map);
+  gpsMarker.setLngLat([lng, lat]).addTo(map);
 }
 
 // On map click: query that location
 map.on("click", (e) => {
-  const { lat, lng } = e.latlng;
+  const { lat, lng } = e.lngLat.wrap();
   placeMarker(lat, lng);
   lookupCrop(lat, lng, "map");
 });
@@ -854,7 +889,7 @@ gpsBtn.addEventListener("click", () => {
   if (gpsBtn.classList.contains("active")) {
     gpsBtn.classList.remove("active");
     cancelLookup("gps");
-    if (gpsMarker) { map.removeLayer(gpsMarker); gpsMarker = null; }
+    gpsMarker.remove();
     return;
   }
   if (!navigator.geolocation) {
@@ -867,7 +902,7 @@ gpsBtn.addEventListener("click", () => {
       gpsBtn.textContent = "📍";
       gpsBtn.classList.add("active");
       const { latitude: lat, longitude: lng } = pos.coords;
-      map.setView([lat, lng], 13);
+      map.jumpTo({ center: [lng, lat], zoom: FOLLOW_ZOOM });
       placeGpsMarker(lat, lng);
       placeMarker(lat, lng);
       lookupCrop(lat, lng, "gps");
@@ -898,12 +933,71 @@ function haversine(lat1, lng1, lat2, lng2) {
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
 }
 
+// ── Map direction ──
+// In road trip mode the map turns so the direction of travel is up, unless the
+// user has switched to north up with the compass button.
+const compassBtn = document.getElementById("compass-btn");
+const compassNeedle = document.getElementById("compass-needle");
+const MIN_HEADING_SPEED = 1; // m/s; GPS direction is just noise below this
+let directionUp = true;
+let lastHeading = null; // Degrees clockwise from north; kept while stopped
+
+function isMovingWithHeading({ heading, speed }) {
+  // heading is null (or NaN in some browsers) when the device can't tell
+  return Number.isFinite(heading) && (speed === null || speed >= MIN_HEADING_SPEED);
+}
+
+function targetBearing() {
+  if (!directionUp) return 0;
+  return lastHeading ?? map.getBearing();
+}
+
+function followPosition(lat, lng) {
+  map.easeTo({ center: [lng, lat], zoom: FOLLOW_ZOOM, bearing: targetBearing(), duration: 800 });
+}
+
+function updateCompassButton() {
+  const tracking = watchId !== null;
+  compassBtn.classList.toggle("active", tracking && directionUp);
+  const label = tracking && !directionUp ? "Point direction of travel up" : "Point north up";
+  compassBtn.title = label;
+  compassBtn.setAttribute("aria-label", label);
+}
+
+map.on("rotate", () => {
+  compassNeedle.style.transform = `rotate(${-map.getBearing()}deg)`;
+});
+
+compassBtn.addEventListener("click", () => {
+  if (watchId === null) {
+    map.easeTo({ bearing: 0 });
+    return;
+  }
+  directionUp = !directionUp;
+  updateCompassButton();
+  map.easeTo({ bearing: targetBearing() });
+});
+
+function stopWatching() {
+  navigator.geolocation.clearWatch(watchId);
+  watchId = null;
+  lastHeading = null;
+  lastWatchLat = null;
+  lastWatchLng = null;
+  cancelLookup("trip");
+  watchBtn.classList.remove("active");
+  watchBtn.textContent = "🚗";
+  updateCompassButton();
+  map.easeTo({ bearing: 0 });
+}
+
 function startWatching() {
   watchId = navigator.geolocation.watchPosition(
     (pos) => {
       const { latitude: lat, longitude: lng } = pos.coords;
       placeGpsMarker(lat, lng);
-      map.setView([lat, lng], 13);
+      if (isMovingWithHeading(pos.coords)) lastHeading = pos.coords.heading;
+      followPosition(lat, lng);
 
       if (lastWatchLat !== null) {
         const dist = haversine(lastWatchLat, lastWatchLng, lat, lng);
@@ -916,10 +1010,7 @@ function startWatching() {
       lookupCrop(lat, lng, "trip");
     },
     (err) => {
-      cancelLookup("trip");
-      watchBtn.classList.remove("active");
-      watchBtn.textContent = "🚗";
-      watchId = null;
+      stopWatching();
       const msg = err.code === 1
         ? "Location access denied. Allow it in your browser settings and try again."
         : err.message;
@@ -927,17 +1018,12 @@ function startWatching() {
     },
     { enableHighAccuracy: true, maximumAge: 5000 }
   );
+  updateCompassButton();
 }
 
 watchBtn.addEventListener("click", () => {
   if (watchId !== null) {
-    navigator.geolocation.clearWatch(watchId);
-    watchId = null;
-    cancelLookup("trip");
-    lastWatchLat = null;
-    lastWatchLng = null;
-    watchBtn.classList.remove("active");
-    watchBtn.textContent = "🚗";
+    stopWatching();
     watchBtn.title = "Road trip mode: track my location";
     return;
   }
@@ -964,7 +1050,7 @@ watchBtn.addEventListener("click", () => {
       watchBtn.title = "Tap to stop tracking";
 
       const { latitude: lat, longitude: lng } = pos.coords;
-      map.setView([lat, lng], 13);
+      map.jumpTo({ center: [lng, lat], zoom: FOLLOW_ZOOM });
       placeGpsMarker(lat, lng);
       placeMarker(lat, lng);
 
