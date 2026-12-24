@@ -63,7 +63,7 @@ Leaflet map → Marker / info panel
 | Crop data | USDA CropScape REST API | Free, no auth |
 | Enrichment | OpenFarm API | Free, no auth |
 | Frontend | Vanilla JS + HTML | Single-file to start; can grow into React |
-| Hosting | GitHub Pages / Netlify | Static site, no backend needed |
+| Hosting | [Netlify](https://app.netlify.com) | Static site plus Netlify Functions for crop lookups and config |
 
 ---
 
@@ -106,7 +106,7 @@ Keys are set as environment variables and never committed. This is every outside
 
 | Service | Used for | Key | Where to set it |
 |---|---|---|---|
-| CARTO Basemaps | Map background | `CARTO_API_KEY` | Netlify (live site), `.env` (local) |
+| CARTO Basemaps | Map background | `CARTO_API_KEY` | [Netlify](https://app.netlify.com) (live site), `.env` (local) |
 | USDA CropScape | US crop data | None needed | n/a |
 | California DWR | California crop data | None needed | n/a |
 | OpenFarm | Crop descriptions (planned, not used yet) | None needed | n/a |
@@ -116,7 +116,7 @@ Keys are set as environment variables and never committed. This is every outside
 **When to do this:** the map shows "API KEY REQUIRED", or you want to replace the current key.
 
 1. Go to https://carto.com/basemaps/apikey and click **Request a key**. It's free for non-commercial use up to 5 million requests a month, and arrives by email. If you already have a key, sign in from the same page to manage it.
-2. **Live site:** in Netlify, open the project's environment variables settings and set `CARTO_API_KEY` to the new key. If you limit its scopes, include **Functions**. Then trigger a new deploy, because changes only take effect after one.
+2. **Live site:** in [Netlify](https://app.netlify.com), open the project's environment variables settings ([Netlify's guide](https://docs.netlify.com/build/environment-variables/get-started/)) and set `CARTO_API_KEY` to the new key. If you limit its scopes, include **Functions**. Then trigger a new deploy, because changes only take effect after one.
 3. **Local:** if you don't have a `.env` file yet, run `cp .env.example .env`. Set `CARTO_API_KEY` in `.env` and restart `python3 server.py`.
 4. Reload the map. The "API KEY REQUIRED" text should be gone. If not, hard refresh (Cmd+Shift+R on Mac, Ctrl+Shift+R on Windows).
 5. Once the live site works, delete the old key, if there was one, from the CARTO dashboard.
