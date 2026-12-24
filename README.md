@@ -22,10 +22,9 @@ Query example (returns crop type at a lat/lng):
 GET https://nassgeodata.gmu.edu/axis2/services/CDLService/GetCDLValue?year=2025&x=-93.5&y=41.8
 ```
 
-### Google Maps JavaScript API
-- Map display, tile rendering, and GPS location
-- Requires a Maps API key from Google Cloud Console
-- Used for: map tiles, geolocation, marker/overlay rendering
+### CARTO Basemaps (map background)
+- Dark map tiles, displayed with Leaflet
+- Requires a free API key: see [Refreshing the map API key](#refreshing-the-map-api-key)
 
 ### OpenFarm API (optional enrichment)
 - Crop descriptions, growing info, images
@@ -42,7 +41,7 @@ CropScape REST API → Crop type at location
       ↓
 Crop name + code
       ↓
-Google Maps overlay → Marker / info panel
+Leaflet map → Marker / info panel
       ↓
 (optional) OpenFarm API → Crop description + image
 ```
@@ -60,7 +59,7 @@ Google Maps overlay → Marker / info panel
 
 | Layer | Choice | Notes |
 |---|---|---|
-| Map | Google Maps JS API | Can swap for Leaflet + OpenStreetMap (no key needed) |
+| Map | Leaflet + CARTO Basemaps | Free API key required for map tiles |
 | Crop data | USDA CropScape REST API | Free, no auth |
 | Enrichment | OpenFarm API | Free, no auth |
 | Frontend | Vanilla JS + HTML | Single-file to start; can grow into React |
@@ -91,23 +90,38 @@ farm-road-trip/
 ## Getting Started
 
 ### Prerequisites
-- A Google Maps API key (get one at https://console.cloud.google.com)
+- Python 3 (runs the local server)
+- A free CARTO Basemaps API key: see [Refreshing the map API key](#refreshing-the-map-api-key)
 - A modern browser with geolocation support
 
 ### Running locally
 ```bash
-# No build step needed — just open the HTML file
-open src/index.html
-
-# Or serve with any static server
-npx serve src/
+python3 server.py
 ```
+Then open http://localhost:3000. Crop lookups go through this server, so opening `src/index.html` directly won't work.
 
-### API Key Setup
-In `src/index.html`, replace:
-```html
-<script src="https://maps.googleapis.com/maps/api/js?key=YOUR_KEY_HERE"></script>
-```
+### Refreshing the map API key
+
+The map background is the only part of the app that needs a key. Crop data (USDA CropScape and California DWR) doesn't use one.
+
+**When to do this:** the map shows "API KEY REQUIRED", or you want to replace the current key.
+
+1. Go to https://carto.com/basemaps/apikey and click **Request a key**. It's free for non-commercial use up to 5 million requests a month, and arrives by email. If you already have a key, sign in from the same page to manage it.
+2. In `src/index.html`, search for `basemaps.cartocdn.com`.
+3. Put your key at the end of that address, after `.png?key=`. If a key is already there, replace it:
+   ```
+   https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=YOUR_KEY
+   ```
+4. Run the app locally and hard refresh (Cmd+Shift+R on Mac, Ctrl+Shift+R on Windows). The "API KEY REQUIRED" text should be gone.
+5. Commit and push the change, then redeploy the site if it doesn't deploy automatically:
+   ```bash
+   git add src/index.html
+   git commit -m "Refresh CARTO map API key"
+   git push
+   ```
+6. Once the live site works, delete the old key, if there was one, from the CARTO dashboard.
+
+The key is visible to anyone who views the page source or this repo. That's normal for browser maps, but use the CARTO dashboard to add restrictions to it. If you limit it to certain websites, include both the live site and `localhost`.
 
 ---
 
