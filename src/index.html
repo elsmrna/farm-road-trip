@@ -203,6 +203,41 @@
     #compass-btn:hover { background: #333; }
     #compass-btn.active { background: #1a3a4a; border-color: #70a8e0; }
 
+    /* ── Nearby crop callouts (road trip mode) ── */
+    #callout {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 800;
+      width: max-content;
+      max-width: calc(100% - 100px);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 4px 18px;
+      background: rgba(0,0,0,0.85);
+      font-size: 1.05rem;
+      font-weight: 700;
+      padding: 10px 16px;
+      border-radius: 14px;
+      pointer-events: none;
+    }
+    #voice-btn {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      z-index: 800;
+      background: #222;
+      border: 1px solid #333;
+      border-radius: 4px;
+      width: 34px;
+      height: 34px;
+      cursor: pointer;
+      font-size: 0.95rem;
+    }
+    #callout[hidden], #voice-btn[hidden], .map-tip[hidden] { display: none; }
+
     /* ── Tip ── */
     .map-tip {
       position: absolute;
@@ -257,6 +292,8 @@
 <div style="position:relative; flex:1; min-height:0; display:flex; flex-direction:column;">
   <div id="map"></div>
   <div class="map-tip">Click the map to identify crops at any location</div>
+  <div id="callout" role="status" hidden></div>
+  <button id="voice-btn" hidden></button>
   <button id="compass-btn" title="Point north up" aria-label="Point north up">
     <svg id="compass-needle" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
       <path d="M10 1 L14 10 L6 10 Z" fill="#e07070" />
@@ -720,9 +757,8 @@ function showLoading(lat, lng) {
     </div>`;
 }
 
-function showCrop(lat, lng, result) {
-  panel.className = "";
-
+// What a lookup result is, in the words the app shows
+function describeResult(result) {
   let name, emoji, category, fact, source;
 
   if (result.type === "dwr") {
@@ -756,6 +792,14 @@ function showCrop(lat, lng, result) {
     fact     = crop.fact;
     source   = `USDA CDL ${CDL_YEAR}`;
   }
+
+  return { name, emoji, category, fact, source };
+}
+
+function showCrop(lat, lng, result) {
+  panel.className = "";
+
+  const { name, emoji, category, fact, source } = describeResult(result);
 
   panel.innerHTML = `
     <div class="crop-row">
@@ -881,6 +925,139 @@ async function lookupCrop(lat, lng, source) {
   }
   activeLookup = null;
 }
+
+// ─────────────────────────────────────────────
+// NEARBY CROP CALLOUTS (road trip mode)
+// A GPS fix is on the road, so look at the ground to each side of it instead.
+// ─────────────────────────────────────────────
+const SIDE_OFFSETS_M = [75, 200]; // Try close to the road first, then farther out
+const SIDE_TIMEOUT_MS = 6000;     // A later answer would be about fields already passed
+const NOT_CROP_CATEGORIES = ["Non-Crop", "Urban", "Wetland", "Unknown"];
+// Table names that read badly aloud
+const PLAIN_NAMES = {
+  "Other Hay/Non Alfalfa": "Hay",
+  "Fallow/Idle Cropland": "Fallow land",
+};
+
+const calloutEl = document.getElementById("callout");
+const voiceBtn = document.getElementById("voice-btn");
+const mapTip = document.querySelector(".map-tip");
+let voiceOn = localStorage.getItem("voiceCallouts") !== "off";
+let sideLookup = null;              // AbortController of the lookup in progress
+let lastSpoken = {};                // Crop last announced on each side
+
+function plainName(name) {
+  if (PLAIN_NAMES[name]) return PLAIN_NAMES[name];
+  if (!name.startsWith("Dbl Crop ")) return name;
+  return name.slice("Dbl Crop ".length).replace("WinWht", "Winter Wheat").replace("/", " and ");
+}
+
+// The point `meters` away from (lat, lng) toward `bearing`
+function offsetPoint(lat, lng, bearing, meters) {
+  const perDegree = 111320;
+  return {
+    lat: lat + meters * Math.cos(deg2rad(bearing)) / perDegree,
+    lng: lng + meters * Math.sin(deg2rad(bearing)) / (perDegree * Math.cos(deg2rad(lat))),
+  };
+}
+
+// The first crop found going out from the road, or null
+async function findCrop(lat, lng, bearing, signal) {
+  for (const meters of SIDE_OFFSETS_M) {
+    const point = offsetPoint(lat, lng, bearing, meters);
+    try {
+      const result = await getCropAt(point.lat, point.lng, signal);
+      const { name, emoji, category } = describeResult(result);
+      // 176 is grassland, which is what most roadside verges come up as
+      if (!NOT_CROP_CATEGORIES.includes(category) && result.code !== 176) {
+        return { name: plainName(name), emoji };
+      }
+    } catch (err) {
+      if (signal.aborted) break;
+      console.warn("Nearby crop lookup failed:", err.message);
+    }
+  }
+  return null;
+}
+
+function showCallout(left, right) {
+  const items = [];
+  if (left) items.push(`⬅️ ${left.emoji} ${left.name}`);
+  if (right) items.push(`${right.emoji} ${right.name} ➡️`);
+  calloutEl.replaceChildren(...items.map(text => {
+    const span = document.createElement("span");
+    span.textContent = text;
+    return span;
+  }));
+  calloutEl.hidden = items.length === 0;
+}
+
+// Speak the sides whose crop has changed
+function announce(left, right) {
+  if (!voiceOn || !window.speechSynthesis) return;
+  // Don't cut off or queue behind a callout; the next position will try again
+  if (speechSynthesis.speaking) return;
+  const newLeft = left && left.name !== lastSpoken.left ? left.name : null;
+  const newRight = right && right.name !== lastSpoken.right ? right.name : null;
+  let phrase;
+  if (newLeft && newLeft === newRight) phrase = `${newLeft} on both sides`;
+  else phrase = [newLeft && `${newLeft} on your left`, newRight && `${newRight} on your right`]
+    .filter(Boolean).join(", ");
+  if (!phrase) return;
+  if (newLeft) lastSpoken.left = newLeft;
+  if (newRight) lastSpoken.right = newRight;
+  speechSynthesis.speak(new SpeechSynthesisUtterance(phrase));
+}
+
+async function callOutNearby(lat, lng, heading) {
+  // Without a direction of travel there is no left or right
+  if (heading === null || sideLookup) return;
+  const controller = new AbortController();
+  sideLookup = controller;
+  const timer = setTimeout(() => controller.abort(), SIDE_TIMEOUT_MS);
+  const [left, right] = await Promise.all(
+    [heading - 90, heading + 90].map(bearing => findCrop(lat, lng, bearing, controller.signal))
+  );
+  clearTimeout(timer);
+  if (sideLookup !== controller) return; // Road trip mode ended meanwhile
+  sideLookup = null;
+  // A side that answered before the time limit is still worth showing
+  showCallout(left, right);
+  announce(left, right);
+}
+
+function updateVoiceButton() {
+  voiceBtn.textContent = voiceOn ? "🔊" : "🔇";
+  const label = voiceOn ? "Mute crop callouts" : "Speak crop callouts";
+  voiceBtn.title = label;
+  voiceBtn.setAttribute("aria-label", label);
+}
+
+function startCallouts() {
+  mapTip.hidden = true;
+  voiceBtn.hidden = !window.speechSynthesis;
+  // Some phones only allow speech that was first started by a tap
+  if (voiceOn) window.speechSynthesis?.speak(new SpeechSynthesisUtterance(""));
+}
+
+function stopCallouts() {
+  sideLookup?.abort();
+  sideLookup = null;
+  lastSpoken = {};
+  window.speechSynthesis?.cancel();
+  calloutEl.hidden = true;
+  voiceBtn.hidden = true;
+  mapTip.hidden = false;
+}
+
+voiceBtn.addEventListener("click", () => {
+  voiceOn = !voiceOn;
+  localStorage.setItem("voiceCallouts", voiceOn ? "on" : "off");
+  if (!voiceOn) window.speechSynthesis.cancel();
+  lastSpoken = {};
+  updateVoiceButton();
+});
+updateVoiceButton();
 
 // ─────────────────────────────────────────────
 // MAP SETUP
@@ -1069,6 +1246,7 @@ function stopWatching() {
   lastWatchLat = null;
   lastWatchLng = null;
   cancelLookup("trip");
+  stopCallouts();
   watchBtn.classList.remove("active");
   watchBtn.textContent = "🚗";
   updateCompassButton();
@@ -1092,6 +1270,7 @@ function startWatching() {
 
       placeMarker(lat, lng);
       lookupCrop(lat, lng, "trip");
+      callOutNearby(lat, lng, lastHeading);
     },
     (err) => {
       stopWatching();
@@ -1123,6 +1302,7 @@ watchBtn.addEventListener("click", () => {
   // watchPosition for continuous road-trip tracking.
   setActiveLocate(null);
   cancelLookup();
+  startCallouts(); // Here, while still handling the tap
   watchBtn.textContent = "⏳";
   panel.className = "";
   panel.innerHTML = `<div class="panel-idle"><span style="font-size:1.5rem">📍</span>
@@ -1144,6 +1324,7 @@ watchBtn.addEventListener("click", () => {
       startWatching();
     },
     (err) => {
+      stopCallouts();
       watchBtn.textContent = "🚗";
       const msg = err.code === 1
         ? "Location access denied. Allow it in your browser settings and try again."

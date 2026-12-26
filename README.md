@@ -63,6 +63,9 @@ MapLibre map → Marker / info panel
 ### Map direction
 In road trip mode the map turns so your direction of travel points up, using the heading from GPS. GPS has no direction when you're stopped, so the map holds the last one. The compass button switches between direction up and north up. Outside road trip mode, it points the map north.
 
+### Nearby crop callouts
+In road trip mode the app looks 75 m to the left and right of your direction of travel, then 200 m if there's no crop closer. It shows what it finds at the top of the map and says it aloud when a side changes, for example "Corn on your left, Soybeans on your right". The speaker button mutes the voice. Callouts start once GPS reports a direction, so not while you're stopped at the start.
+
 ---
 
 ## Tech Stack
