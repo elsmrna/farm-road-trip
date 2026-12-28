@@ -9,7 +9,6 @@
        "capable" tag or manifest to open without Safari's toolbars. -->
   <meta name="theme-color" content="#111111" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="FarmRoadTrip" />
   <link rel="apple-touch-icon" href="/icon-180.png" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
@@ -26,20 +25,27 @@
       background: #1a1a1a;
       color: #f0f0f0;
       height: 100dvh;
+      padding-top: 44px; /* room for the fixed header */
       display: flex;
       flex-direction: column;
       overflow: hidden;
     }
 
-    /* ── Header ── */
+    /* ── Header ──
+       Keep this fixed, full width and opaque. Otherwise iOS 26+ blurs the top of
+       the page when it's opened from the Home Screen. */
     header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 44px;
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 10px 16px;
+      padding: 0 16px;
       background: #111;
       border-bottom: 1px solid #2a2a2a;
-      flex-shrink: 0;
       z-index: 1000;
     }
     header h1 { font-size: 1rem; font-weight: 600; letter-spacing: -0.02em; }
@@ -616,7 +622,7 @@ async function queryDWR(lat, lng, signal) {
     mainCode,
     crop1Code: (crop1Code && crop1Code !== mainCode) ? crop1Code : null,
     isDoubleCrop: a["MULTIUSE"] === "D",
-    county: a["COUNTY"] || "",
+    county: (a["COUNTY"] || "").replace(/\*/g, "").trim(), // "****" where DWR has none
     acres: a["ACRES"] ? Math.round(a["ACRES"]) : null,
   };
 }
