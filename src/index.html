@@ -622,7 +622,7 @@ async function queryDWR(lat, lng, signal) {
     mainCode,
     crop1Code: (crop1Code && crop1Code !== mainCode) ? crop1Code : null,
     isDoubleCrop: a["MULTIUSE"] === "D",
-    county: a["COUNTY"] || "",
+    county: (a["COUNTY"] || "").replace(/\*/g, "").trim(), // "****" where DWR has none
     acres: a["ACRES"] ? Math.round(a["ACRES"]) : null,
   };
 }
