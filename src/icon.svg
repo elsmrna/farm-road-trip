@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- An upside-down avocado as the pin on a folded map -->
+  <rect width="512" height="512" fill="#6E8045"/>
+  <g transform="translate(0 -14)">
+    <g transform="rotate(-6 256 270)" stroke-linejoin="round" stroke-width="36">
+      <path d="M100 180 L204 142 V376 L100 414 Z" fill="#F6F1E9" stroke="#F6F1E9"/>
+      <path d="M308 180 L412 142 V376 L308 414 Z" fill="#F6F1E9" stroke="#F6F1E9"/>
+      <path d="M204 142 L308 180 V414 L204 376 Z" fill="#E7D9C5" stroke="#E7D9C5"/>
+    </g>
+    <path d="M126 382 C150 330 196 326 222 352 S276 392 302 366" fill="none" stroke="#A4622B" stroke-width="20" stroke-linecap="round" stroke-dasharray="26 34"/>
+    <g transform="translate(300 220) rotate(180) scale(1.05)">
+      <path d="M0 -128 C34 -128 46 -96 56 -58 C66 -22 92 -4 92 42 C92 94 50 128 0 128 C-50 128 -92 94 -92 42 C-92 -4 -66 -22 -56 -58 C-46 -96 -34 -128 0 -128 Z" fill="#35421F"/>
+      <path d="M0 -106 C20 -106 28 -82 37 -50 C47 -12 71 2 71 43 C71 82 39 107 0 107 C-39 107 -71 82 -71 43 C-71 2 -47 -12 -37 -50 C-28 -82 -20 -106 0 -106 Z" fill="#D3D98B"/>
+      <circle cy="46" r="40" fill="#A4622B"/>
+    </g>
+  </g>
+</svg>
