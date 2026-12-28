@@ -118,7 +118,8 @@ CDL codes 110-195 are non-agricultural (water, forests, developed land). Current
 Road trips happen on phones. Optimize for mobile:
 - Full-screen map with minimal chrome
 - Large tap targets for the crop info panel
-- Add a `manifest.json` and service worker so it can be installed as a PWA (works offline with cached crop code data)
+- ~~Add a `manifest.json` and icon so it can be added to the Home Screen~~ (done)
+- Add a service worker so it works offline with cached crop code data
 
 ---
 
